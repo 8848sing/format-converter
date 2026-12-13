@@ -58,7 +58,7 @@
 
 ### 方式一：下载发布版
 
-在 [Releases](../../releases) 页面下载最新版的 Windows 发布包（`format-converter-vX.Y.Z-win-x64.exe`），双击即可。首次运行若出现 SmartScreen「未知发布者」提示，是因为项目没有购买代码签名证书，选择「更多信息 → 仍要运行」即可。
+在 [Releases](../../releases) 页面下载最新版的 Windows 发布包（`format-converter-vX.Y.Z-win-x64.exe`），双击即可。首次运行若出现 SmartScreen「未知发布者」提示，是因为项目没有公开信任的代码签名证书，选择「更多信息 → 仍要运行」即可。签名方案、免费申请条件和签名脚本见 [`docs/CODE-SIGNING.md`](docs/CODE-SIGNING.md)。
 
 ### 方式二：从源码运行
 

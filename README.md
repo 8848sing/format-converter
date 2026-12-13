@@ -57,7 +57,7 @@ The full registry is `CONVERSIONS` in [`converters_legacy.py`](converters_legacy
 
 ### Option 1: download a release
 
-Grab the latest Windows package (`format-converter-vX.Y.Z-win-x64.exe`) from the [Releases](../../releases) page and double-click it. On first launch SmartScreen may warn about an "unknown publisher" because the project has no code-signing certificate — choose "More info → Run anyway".
+Grab the latest Windows package (`format-converter-vX.Y.Z-win-x64.exe`) from the [Releases](../../releases) page and double-click it. On first launch SmartScreen may warn about an "unknown publisher" because the project has no publicly trusted code-signing certificate — choose "More info → Run anyway". See [`docs/CODE-SIGNING.md`](docs/CODE-SIGNING.md) for signing options, free OSS eligibility, and the signing script.
 
 ### Option 2: run from source
 

@@ -6,6 +6,12 @@ tools/*
 !tools/README.md
 !tools/README.zh-CN.md
 
+# 代码签名私钥/证书（绝不提交）
+*.pfx
+*.p12
+*.snk
+*.key
+
 # Python
 __pycache__/
 *.py[cod]

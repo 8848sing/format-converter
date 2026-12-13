@@ -86,21 +86,44 @@ static class PortableLauncher
         {
             long size = fs.Length;
             if (size < FooterSize) return null;
+
+            // 未签名：footer 正好在文件末尾。
             fs.Seek(-FooterSize, SeekOrigin.End);
-            byte[] buffer = new byte[FooterSize];
-            ReadExact(fs, buffer, FooterSize);
-            string magic = Encoding.ASCII.GetString(buffer, 0, 8);
-            if (magic != Magic) return null;
-            long offset = BitConverter.ToInt64(buffer, 8);
-            long length = BitConverter.ToInt64(buffer, 16);
-            string digest = Encoding.ASCII.GetString(buffer, 24, 32).Trim();
-            if (offset <= 0 || length <= 0 || offset + length > size - FooterSize) return null;
-            Footer footer = new Footer();
-            footer.Offset = offset;
-            footer.Length = length;
-            footer.Digest = digest;
-            return footer;
+            byte[] tail = new byte[FooterSize];
+            ReadExact(fs, tail, FooterSize);
+            Footer footer = ParseFooter(tail, 0, size);
+            if (footer != null) return footer;
+
+            // 已签名：Authenticode 证书表会追加在 footer 之后，
+            // 从末尾向前扫描 1 MB 找到最后一个合法 footer。
+            int window = (int)Math.Min(size - FooterSize, 1024 * 1024);
+            long start = size - FooterSize - window;
+            byte[] buffer = new byte[window + FooterSize];
+            fs.Seek(start, SeekOrigin.Begin);
+            ReadExact(fs, buffer, buffer.Length);
+            for (int i = window; i >= 0; i--)
+            {
+                footer = ParseFooter(buffer, i, size);
+                if (footer != null) return footer;
+            }
+            return null;
         }
+    }
+
+    static Footer ParseFooter(byte[] buffer, int index, long size)
+    {
+        if (index < 0 || index + FooterSize > buffer.Length) return null;
+        string magic = Encoding.ASCII.GetString(buffer, index, 8);
+        if (magic != Magic) return null;
+        long offset = BitConverter.ToInt64(buffer, index + 8);
+        long length = BitConverter.ToInt64(buffer, index + 16);
+        string digest = Encoding.ASCII.GetString(buffer, index + 24, 32).Trim();
+        if (offset <= 0 || length <= 0 || offset + length > size - FooterSize) return null;
+        Footer footer = new Footer();
+        footer.Offset = offset;
+        footer.Length = length;
+        footer.Digest = digest;
+        return footer;
     }
 
     static string CacheDir(string digest)
