@@ -14,32 +14,44 @@
 
 ![Screenshot](docs/screenshot.png)
 
-> Format Converter is a portable Windows batch conversion toolbox built with Tkinter — 30 conversion modes across images, PDF, Office documents, audio/video and structured data. No ads, no accounts, no telemetry.
+> Format Converter is a portable Windows batch conversion toolbox built with Tkinter — 71 conversion modes across 21 format families: images, PDF, Office documents, audio/video, structured data, subtitles, archives, fonts, 3D meshes, email, e-books, geo data, databases, binary inspection, DICOM and outlines. No ads, no accounts, no telemetry.
 
 ## Why this one
 
-- **One entry point, 30 conversion modes.** Stop hunting for a different online tool every time you need a format.
-- **Truly batch.** Drop a whole folder in: images, PDF, audio/video and data conversions run in parallel across threads. Image batches scale to the CPU's logical thread count (up to 16 workers), and MP4 output uses NVENC hardware encoding when an NVIDIA GPU is present: 20 s of 1080p went from 6.4 s to 2.7 s.
+- **One entry point, 71 conversion modes across 21 categories.** Stop hunting for a different online tool every time you need a format.
+- **Truly batch.** Drop a whole folder in: every file is processed independently, a single failure never aborts the batch, and pure-Python paths (images, subtitles, fonts, data) run in parallel up to the worker count configured in Settings.
 - **Cancellable and non-destructive.** Stop the remaining queue at any time; colliding output names get `_1`, `_2` suffixes, and source files are never touched.
 - **Fully local.** Every conversion happens on your machine — no uploads, no network, no data collection.
-- **Portable.** The single exe handles images, PDF, data and text. Add the `tools/` directory and Office plus audio/video work too.
+- **Single-file portable.** Releases pack FFmpeg, LibreOffice and every converter into one exe; the first run unpacks them to a local cache (about 1.7 GB), later launches take 1–3 seconds. No `tools/` folder and no installation required.
 - **Photos stay upright.** EXIF orientation is applied automatically, so phone shots never come out sideways or upside down.
 
 ## What it converts
 
 | Category | Input | Capabilities |
 | --- | --- | --- |
-| Image | JPG, PNG, WebP, AVIF, HEIC/HEIF, ICO, TIFF, BMP, GIF, TGA, PPM | Convert between formats, one image per PDF, merge several into one PDF, build looping GIFs |
-| PDF | PDF | To images (one per page), editable Word, Excel, PowerPoint, plain text; merge, split per page, rotate, compress content streams |
-| Word | DOC, DOCX, RTF, ODT | To PDF, to images, to plain text; convert among doc/docx/odt/rtf |
-| Excel | XLS, XLSX, ODS, CSV | To PDF, to images; convert among xlsx/xls/ods/csv; to JSON |
+| Image | JPG, PNG, WebP, AVIF, HEIC/HEIF, ICO, TIFF, BMP, GIF, TGA, PPM, PCX, SVG | Convert between formats, one image per PDF, merge several into one PDF, looping GIFs, multi-size ICO, multi-page TIFF merge/split, SVG raster or vector PDF |
+| PDF | PDF | To images (one per page), editable Word, Excel, PowerPoint, plain text, Markdown/HTML (direct), merge, split per page, rotate, compress content streams |
+| Word | DOC, DOCX, RTF, ODT | To PDF, to images, to plain text, DOCX direct to Markdown/HTML/TXT, convert among doc/docx/odt/rtf |
+| Excel | XLS, XLSX, ODS, CSV, TSV | To PDF, to images; convert among xlsx/xls/ods/csv; to JSON; CSV/TSV straight to XLSX and XLSX straight to CSV/TSV |
 | PowerPoint | PPT, PPTX, ODP | To PDF, to images; convert among pptx/ppt/odp |
-| Text | TXT, Markdown | To PDF, to Word |
-| Audio | MP3, WAV, FLAC, M4A, AAC, OGG, OPUS, WMA, AIFF, AMR | Output MP3 / WAV / FLAC / M4A / AAC / OGG / OPUS / WMA |
-| Video | MP4, M4V, MKV, MOV, WebM, AVI, WMV, FLV, TS, MTS, M2TS, 3GP | Output MP4 / MKV / MOV / WebM / AVI / WMV / GIF, or extract audio (MP4/MKV/MOV use NVENC hardware encoding when an NVIDIA GPU is available, with automatic fallback to software) |
-| Data | JSON, YAML, XML, XLSX, CSV | JSON / YAML / XML interconversion, flatten into Excel, tables to JSON |
+| Text | TXT, Markdown, HTML | To PDF, to Word (HTML included); Markdown ↔ HTML; Markdown/HTML/TXT → EPUB |
+| Audio | MP3, WAV, FLAC, M4A, M4B, AAC, OGG, OPUS, WMA, AIFF, AMR, APE, WV | Output MP3 / WAV / FLAC / M4A / AAC / OGG / OPUS / WMA |
+| Video | MP4, M4V, MKV, MOV, WebM, AVI, WMV, FLV, TS, MTS, M2TS, 3GP, OGV, MXF, VOB | Output MP4 / MKV / MOV / WebM / AVI / WMV / GIF, extract audio, export frames, extract embedded subtitles |
+| Data | JSON, JSONL, YAML, TOML, INI, Properties, XML, CSV, TSV, MessagePack, CBOR, plist, XLSX | Convert among all, flatten into Excel, tables to JSON, JSON Lines, generate vCard/iCalendar |
+| Subtitles | SRT, VTT, ASS/SSA, TTML/DFXP, SBV, MicroDVD, LRC, SMI | Convert subtitle formats, export plain text, extract embedded subtitles from video |
+| Archives | ZIP, TAR, TAR.GZ, TAR.BZ2, TAR.XZ, 7Z, GZ | Repack between archive formats, export a JSON/CSV listing |
+| Fonts | TTF, OTF, WOFF, WOFF2, TTC | Convert font containers, export font metadata as JSON |
+| 3D models | OBJ, STL, PLY, glTF, GLB | Mesh interconversion (objects merged, node transforms applied) |
+| Email | EML, MBOX | To TXT/HTML/JSON, split MBOX into EML, merge EML into MBOX |
+| Contacts / Calendar | vCard (.vcf), iCalendar (.ics) | Export to CSV/JSON, and generate vCard/iCalendar from CSV/JSON |
+| E-books | EPUB, FB2 | To TXT / Markdown / HTML / Word; Markdown/HTML/TXT can generate EPUB |
+| Geo data | GeoJSON, KML, GPX | Interconversion, CSV export with WKT column |
+| Databases | DBF, SQLite | Export CSV/JSON; write CSV/JSON/DBF into SQLite or DBF |
+| Binary inspector | MP4/MOV, JPEG, PNG, FLAC, PCAP | Structure tree as JSON/YAML (box tree, EXIF, metadata, packet stats) |
+| Medical imaging | DICOM | To PNG/JPG (windowing, rescale), multi-frame to GIF, metadata as JSON |
+| Outlines | OPML, FreeMind | Interconvert with Markdown outlines, export plain text |
 
-The full registry is `CONVERSIONS` in [`converters.py`](converters.py) — 30 entries.
+The full registry is `CONVERSIONS` in [`converters_legacy.py`](converters_legacy.py) plus [`format_ext/registry.py`](format_ext/registry.py) — 71 entries.
 
 ## Quick start
 
@@ -78,7 +90,7 @@ See [`cpp/README.zh-CN.md`](cpp/README.zh-CN.md) for the full build, CLI, C API 
 python main.py --self-test
 ```
 
-Runs the C++ core's basic `fccli self-test` (image/PDF/data smoke plus LibreOffice/FFmpeg detection) when available, falling back to the legacy full Python test, and writes the result to `self-test-result.json`. Without `tools/`, the Office and FFmpeg entries are reported as failures.
+Runs the C++ core's basic `fccli self-test` (image/PDF/data smoke plus LibreOffice/FFmpeg detection) when available, falling back to the Python suite: 16 base checks plus 29 v1.9 extension checks (subtitles, serialization, archives, fonts, 3D, email, e-books, geo, databases, binary inspection, DICOM, outlines, tables, ICO, JSON Lines, TIFF splitting, CSV/XLSX direct, DOCX/PDF text extraction, EPUB generation, SVG). The result is written to `self-test-result.json`. Without `tools/`, the Office and FFmpeg entries are reported as failures.
 
 ## About `tools/`
 
@@ -106,20 +118,46 @@ Sources, versions, SHA-256 hashes and the verification steps are in [`THIRD_PART
 
 ## Building
 
+### Folder build (exe + tools/)
+
 ```powershell
 python -m pip install -r requirements.txt pyinstaller
 python -m PyInstaller --clean --noconfirm 格式转换工具.spec
 ```
 
-The artifact is `dist/格式转换工具.exe`. The spec disables UPX to reduce antivirus false positives and keeps FFmpeg external. `build/`, `dist/` and `*.exe` are all git-ignored — ship builds through GitHub Releases.
+The artifact is `dist/格式转换工具.exe` and needs `tools/FFmpeg` plus `tools/LibreOffice` beside it. The spec disables UPX to reduce antivirus false positives.
+
+### Single-file build (all tools embedded, recommended for distribution)
+
+A C# launcher plus a payload zip containing the onedir core, FFmpeg and LibreOffice. The first run unpacks the payload to `%LOCALAPPDATA%\FormatConverter\runtime-<digest>\`; later launches take 1–3 seconds.
+
+```powershell
+# 1) onedir core (fast startup, no per-launch runtime extraction)
+python -m PyInstaller --clean --noconfirm 格式转换工具-便携核心.spec
+
+# 2) compile the C# launcher with the built-in csc.exe
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" `
+  /nologo /target:winexe /codepage:65001 /out:build\portable\launcher.exe `
+  /reference:"$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\System.Windows.Forms.dll" `
+  /reference:"$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\System.Drawing.dll" `
+  /reference:"$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\System.IO.Compression.dll" `
+  /reference:"$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\System.IO.Compression.FileSystem.dll" `
+  portable_launcher.cs
+
+# 3) build the payload and append it
+python build_portable.py --core dist\app --tools <tools dir> --out dist\format-converter-portable.exe
+```
+
+The result is about 675 MB; `FC_RUNTIME_DIR` can move the unpack cache to another drive. `build/`, `dist/` and `*.exe` are git-ignored — ship builds through GitHub Releases.
 
 ## Project layout
 
 ```text
 ├─ main.py                  # entry point: high-DPI, --version, --self-test
-├─ ui.py                    # Tkinter / ttkbootstrap UI and thread scheduling
+├─ ui/                      # Tkinter / ttkbootstrap UI package (theme / widgets / dialogs / app)
 ├─ converters.py            # registry + C++ bridge (C++ first, Python fallback)
-├─ converters_legacy.py     # v1.5 pure-Python implementation (fallback only)
+├─ converters_legacy.py     # original pure-Python implementation (fallback)
+├─ format_ext/              # v1.9 formats: subtitles/archives/fonts/3D/mail/ebooks/geo/db/binary/DICOM/outline
 ├─ cpp_bridge.py            # invokes bin/fccli.exe and parses JSON events
 ├─ cpp/                     # C++17 core: CMake, PDFium, libwebp, yaml-cpp
 │  ├─ src/                  # image/PDF/Office/media/data implementations
@@ -130,10 +168,14 @@ The artifact is `dist/格式转换工具.exe`. The spec disables UPX to reduce a
 ├─ version.py               # single source of truth for the version string
 ├─ self_test.py             # C++-first full-feature self-test
 ├─ tests/test_registry.py   # registry structure test (no third-party deps)
+├─ tests/test_ext.py        # end-to-end extension tests (16 groups)
 ├─ docs/screenshot.png      # UI screenshot
-├─ tools/                   # LibreOffice / FFmpeg, git-ignored
-├─ requirements.txt
-└─ 格式转换工具.spec         # PyInstaller configuration (bundles bin/)
+├─ tools/                   # LibreOffice / FFmpeg, git-ignored (bundled into the single-file build)
+├─ portable_launcher.cs     # C# launcher for the single-file build (.NET Framework 4.x)
+├─ build_portable.py        # payload builder + single-file assembler
+├─ 格式转换工具-便携核心.spec # onedir core spec
+├─ 格式转换工具.spec         # onefile folder-build spec
+└─ requirements.txt
 ```
 
 ## Design notes
@@ -146,6 +188,27 @@ The artifact is `dist/格式转换工具.exe`. The spec disables UPX to reduce a
 
 ## Changelog
 
+### v1.9.0 (desktop)
+
+- **21 format families, 71 conversion modes.** Thirteen new categories — subtitles, archives, fonts, 3D models, email, contacts, calendar, e-books, geo data, databases, binary inspection, DICOM and outlines — all implemented in C/C++/Python with no new external engine.
+- Subtitles SRT/VTT/ASS/TTML/SBV/MicroDVD/LRC; serialization across JSON/YAML/TOML/INI/Properties/XML/CSV/TSV/MessagePack/CBOR/plist; archive repacking for ZIP/TAR/GZ/BZ2/XZ/7Z.
+- Fonts (fontTools), OBJ/STL/PLY/glTF/GLB meshes, EPUB/FB2 e-books, EML/MBOX mail, vCard/iCalendar, GeoJSON/KML/GPX, DBF/SQLite, MP4/JPEG/PNG/FLAC/PCAP structure inspection, DICOM→PNG/JPG, OPML/FreeMind/Markdown outlines.
+- Per-file Python conversions now honour the configured worker count (up to 16) while keeping the same per-file callbacks and partial-failure semantics.
+- Security update (2026-12-13): Pillow 13.0.0, pillow-heif 1.9.0, brotli/brotlicffi 1.2.1, pypdf 6.21.4 and ttkbootstrap 2.2.8 replace versions with known decoder/parser issues; the single-file hash was regenerated.
+- Single-file portable release: a C# launcher plus payload.zip packs FFmpeg, LibreOffice and the onedir core into one ~675 MB exe. The first run unpacks to a local cache (~1.7 GB, with a progress window); later launches take 1–3 seconds and no `tools/` folder is needed. `FC_RUNTIME_DIR` moves the cache.
+- SVG support: SVG can feed any image conversion (PNG/JPG/WebP/ICO/multi-page TIFF) or produce vector PDF. Implemented with svglib + reportlab → vector PDF → pypdfium2 raster, so no cairo/Inkscape needed; CJK text in SVG switches to the system Heiti font.
+- HTML joins the text category: HTML → PDF / Word uses the existing LibreOffice path.
+- Document extraction: PDF → Markdown/HTML/TXT via pdfplumber and DOCX → Markdown/HTML/TXT via python-docx, both without LibreOffice.
+- Markdown/HTML/TXT → EPUB 3 generation, completing the e-book direction.
+- Multi-frame DICOM → animated GIF; XLSX → CSV/TSV direct export; CSV delimiter sniffing (comma/semicolon/tab/pipe); XLSX input for contacts and calendars; Ctrl+Enter starts a conversion.
+- Quality (10–100) and DPI sliders now really affect the Python engine's output (images and PDF/Office rendering); JPEG saving retries without libjpeg `optimize` when a high-entropy photo triggers the known encoder error.
+- High-frequency extras: embedded-subtitle extraction from video (SRT/VTT/ASS), multi-page TIFF splitting, SMI subtitle input, JSON Lines, and CSV/TSV → XLSX without LibreOffice.
+- Contacts and calendars are now bidirectional: CSV/JSON can generate vCard and iCalendar as well as export them.
+- More input formats: images (.jfif/.jpe/.dib/.pcx), audio (.m4b/.ape/.wv), video (.ogv/.mxf/.vob).
+- Archive extraction is guarded (200k entries / 50 GB) and gzip listings read the trailer size instead of decompressing the whole file.
+- UI: nine category chips (images, Office, PDF, audio/video, data, text, subtitles, archives, fonts); the rest live in the source dropdown. Help text covers all 21 categories.
+- Self-test grows by 16 extension checks so a packaged exe can prove its bundled dependencies work.
+
 ### Unreleased (fixes and tuning on main)
 
 - **Fixed: audio/video conversion froze from the GUI.** Child processes inherited `fccli`'s stdin (a pipe that stays open), so FFmpeg blocked waiting for input: no progress, 0% CPU, 0-byte output, until the 30-minute timeout. Child stdin now goes to NUL and FFmpeg gets `-nostdin`; 20 s of 1080p now takes 2.8 s (MP4), 2.9 s (MKV) and 0.3 s (MP3 extraction).
@@ -153,6 +216,13 @@ The artifact is `dist/格式转换工具.exe`. The spec disables UPX to reduce a
 - **Image concurrency fills the CPU**: automatic worker count raised from a hard cap of 8 to the logical thread count (max 16).
 - **Window sizes itself to the work area**: uses the Windows work area (minus the taskbar) instead of dividing the screen size by the scale factor, so a 2560×1440 display at 150% no longer opens a 1678×959 window; restored geometry is clamped back on screen.
 - **Drop-zone copy no longer clipped**: the card grew to fit all four lines of text.
+
+### v1.8.0 (desktop)
+
+- **UI rebuilt narrow**: the window now defaults to 980×720 (min 860×600) instead of 1400×940, and the layout follows a three-step flow — "① add files → ② pick target format → ③ convert" — so the whole workflow fits on one screen.
+- **Always-visible log**: the sash and the "expand log" toggle are gone; the log is permanently docked at the bottom with auto-scroll, no paging or expanding needed. "Copy all" and "clear log" remain.
+- **Simplified queue table** to four columns (name / status / type / size); double-clicking a row still opens the file's folder.
+- Restored geometries from older wide builds are clamped back to the narrow size range.
 
 ### v1.7.0 (desktop)
 
@@ -196,6 +266,7 @@ The artifact is `dist/格式转换工具.exe`. The spec disables UPX to reduce a
 - Android v1 does not support Office or audio/video yet (requires additional LibreOffice/FFmpeg integration); image input covers JPEG/PNG/WebP/BMP/GIF/TGA/PPM/ICO, while HEIC/TIFF/AVIF still need an Android Bitmap decoder bridge.
 - There is no commercial code-signing certificate, so SmartScreen may warn about an unknown publisher.
 - The application UI is currently in Chinese only; the documentation here is bilingual.
+- **New format limits**: e-books support EPUB/FB2 only (MOBI/AZW3 need an external decoder); outlines support OPML/FreeMind/Markdown (export XMind to OPML first); DICOM handles uncompressed transfer syntaxes and reports compressed JPEG/RLE clearly; DBF field names must be ASCII (data keeps its original text); TTF/OTF conversion only changes the container, not the CFF↔TrueType outlines; archive conversion repacks files and does not preserve encryption, ACLs or symlinks.
 
 ## Android
 

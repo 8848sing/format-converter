@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """version.py — 版本号的唯一来源。"""
 
-__version__ = "1.7.0"
+__version__ = "1.9.0"
 APP_NAME = "格式转换工具"
 
 

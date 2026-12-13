@@ -43,6 +43,12 @@ _version_cache: dict[str, str] = {}
 
 
 def base_dir() -> Path:
+    override = os.environ.get("FC_BASE_DIR", "").strip()
+    if override:
+        try:
+            return Path(override).expanduser().resolve()
+        except OSError:
+            pass
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parent

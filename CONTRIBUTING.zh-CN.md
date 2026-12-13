@@ -18,14 +18,14 @@ Office 与音视频相关功能需要 `tools/LibreOffice` 和 `tools/FFmpeg`。�
 
 ```powershell
 python -m ruff check .
-python -m compileall -q main.py ui.py converters.py converters_legacy.py cpp_bridge.py self_test.py version.py
+python -m compileall -q main.py ui/ converters.py converters_legacy.py cpp_bridge.py self_test.py version.py
 python -m unittest discover -s tests -v
 cmake --build cpp/build --config Release
 ```
 
 ## 代码约定
 
-1. 转换逻辑优先放在 `cpp/src/`；`converters.py` 只保留注册表与 C++ 桥接，`ui.py` 只负责界面。
+1. 转换逻辑优先放在 `cpp/src/`；`converters.py` 只保留注册表与 C++ 桥接，`ui/` 包只负责界面。
 2. 新增转换方式时，在 Python `CONVERSIONS` 与 C++ `registry.cpp` 同时登记，并补结构测试。
 3. C++ 失败抛 `fc::Error`，CLI 转成 `file_error` 事件；Python 侧仍统一抛 `ConvertError`，界面逐文件捕获。
 4. 不要写死本机绝对路径；外部工具统一走 `settings.json` 或 `tools/` 探测。

@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.20)
 # 第三方库的年代较早，CMake 4 需要放宽策略版本下限。
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 
-project(format_converter_core VERSION 1.7.0 LANGUAGES C CXX)
+project(format_converter_core VERSION 1.9.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

@@ -99,7 +99,9 @@ try:
     rect = wintypes.RECT()
     ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(rect))
     bbox = (rect.left, rect.top, rect.right, rect.bottom)
-    shot = ROOT / "docs" / "ui-1.7.0-main.png"
+    from version import __version__
+
+    shot = ROOT / "docs" / f"ui-{__version__}-main.png"
     shot.parent.mkdir(exist_ok=True)
     ImageGrab = __import__("PIL.ImageGrab", fromlist=["grab"]).grab
     ImageGrab(bbox=bbox).save(shot)

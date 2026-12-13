@@ -25,17 +25,32 @@ EXCLUDES = [
     'cv2', 'numpy', 'fitz', 'pymupdf', 'pymupdf_fonts', 'pdf2docx',
     'IPython', 'jedi', 'parso', 'pygments', 'traitlets', 'wcwidth',
     'matplotlib', 'pandas', 'scipy', 'sympy',
-    'sqlite3', 'requests', 'urllib3', 'certifi', 'idna', 'brotli', 'brotlicffi',
+    'requests', 'urllib3', 'certifi', 'idna',
     'lib2to3', 'pydoc_data', 'tkinter.test', 'test', 'pytest', '_pytest',
     'nbformat', 'nbconvert', 'notebook', 'jupyter', 'jupyter_client',
     'jupyter_core', 'zmq', 'tornado', 'ipyparallel',
 ]
 
-for package in ('pypdfium2', 'tkinterdnd2', 'pillow_heif', 'yaml', 'pypdf'):
+# v1.9 扩展格式：字体（WOFF2 要 brotli）、7z、Markdown/HTML、EPUB 解析。
+# 这些包里有按名字动态导入的子模块，必须显式收集。
+for package in (
+    'pypdfium2', 'tkinterdnd2', 'pillow_heif', 'yaml', 'pypdf',
+    'fontTools', 'brotli', 'py7zr', 'markdown', 'lxml', 'docx',
+    'svglib', 'reportlab',
+):
     tmp_ret = collect_all(package)
     datas += tmp_ret[0]
     binaries += tmp_ret[1]
     hiddenimports += tmp_ret[2]
+
+# 7z 的压缩算法后端由 py7zr 在运行时按需导入。
+hiddenimports += [
+    'pyzstd', 'pybcj', 'pyppmd', 'inflate64', 'multivolumefile',
+    'pycryptodomex', 'Cryptodome',
+    'fontTools.ttLib', 'fontTools.ttLib.woff2', 'fontTools.pens',
+    'reportlab.graphics.renderPDF', 'reportlab.pdfbase.ttfonts',
+    'svglib.fonts', 'svglib.svglib',
+]
 
 a = Analysis(
     ['main.py'],

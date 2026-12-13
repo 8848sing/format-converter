@@ -18,14 +18,14 @@ Office and audio/video features need `tools/LibreOffice` and `tools/FFmpeg`. Bot
 
 ```powershell
 python -m ruff check .
-python -m compileall -q main.py ui.py converters.py converters_legacy.py cpp_bridge.py self_test.py version.py
+python -m compileall -q main.py ui/ converters.py converters_legacy.py cpp_bridge.py self_test.py version.py
 python -m unittest discover -s tests -v
 cmake --build cpp/build --config Release
 ```
 
 ## Code conventions
 
-1. Conversion logic prefers `cpp/src/`; `converters.py` keeps only the registry and the C++ bridge, and `ui.py` owns the UI.
+1. Conversion logic prefers `cpp/src/`; `converters.py` keeps only the registry and the C++ bridge, and the `ui/` package owns the UI.
 2. A new conversion mode must be registered in both the Python `CONVERSIONS` table and C++ `registry.cpp`, with a structural test.
 3. C++ failures raise `fc::Error` and become `file_error` events; Python still raises `ConvertError` uniformly, and the UI catches it per file so one bad file never aborts a batch.
 4. Never hard-code absolute paths from your machine; external tools are resolved through `settings.json` or `tools/` discovery.

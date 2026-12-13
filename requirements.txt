@@ -1,11 +1,11 @@
 # 运行依赖（Windows 10/11，Python 3.11 - 3.12）
 
 # 图片
-Pillow>=10.2.0
-pillow-heif>=0.21.0
+Pillow>=13.0.0
+pillow-heif>=1.9.0
 
 # PDF
-pypdf>=5.1.0
+pypdf>=6.21.4
 pypdfium2>=4.30.0
 pdf2docx>=0.5.8
 pdfplumber>=0.11.0
@@ -17,5 +17,15 @@ openpyxl>=3.1.2
 PyYAML>=6.0
 
 # 界面
-ttkbootstrap>=1.10.1
+ttkbootstrap>=2.2.8
 tkinterdnd2>=0.4.2
+
+# v1.9 扩展格式（字幕/压缩包/字体/3D/邮件/电子书/地理/数据库/二进制/DICOM/大纲）
+fontTools>=4.50.0        # TTF / OTF / WOFF / WOFF2
+brotli>=1.2.1            # WOFF2 压缩（1.2.1 修复解码越界写入）
+brotlicffi>=1.2.1        # brotli 的 cffi 后端（同样需要修复版本）
+py7zr>=0.21.0            # 7z 读写
+markdown>=3.6            # Markdown → HTML
+lxml>=5.0                # EPUB / 邮件 HTML 解析
+svglib>=2.5.0            # SVG → 矢量 PDF
+reportlab>=4.2,<5        # 矢量 PDF 生成（与 Pillow 12 兼容）

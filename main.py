@@ -45,8 +45,21 @@ if '--version' in sys.argv:
     raise SystemExit(0)
 
 if '--self-test' in sys.argv:
-    from self_test import run_self_test
-    raise SystemExit(run_self_test())
+    try:
+        from self_test import run_self_test
+
+        code = run_self_test()
+    except BaseException:  # noqa: BLE001 - 无控制台时把栈写到文件里，方便排查打包问题
+        import traceback
+
+        try:
+            root = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
+            with open(os.path.join(root, 'self-test-error.txt'), 'w', encoding='utf-8') as handle:
+                handle.write(traceback.format_exc())
+        except Exception:
+            pass
+        code = 1
+    raise SystemExit(code)
 
 from ui import main
 

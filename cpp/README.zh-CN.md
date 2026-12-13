@@ -127,6 +127,10 @@ fc_context_destroy(ctx);
 ```
 
 - `fc_registry_json()` 返回 30 个转换项，字段与 Python 注册表一致。
+
+> v1.9 新增的字幕、压缩包、字体、3D 模型、邮件、电子书、地理数据、数据库、
+> 二进制分析、DICOM、大纲等 13 类扩展格式不在这个核心的 30 项里，它们由
+> 项目根目录的 `format_ext/` 以纯 Python 实现并追加到同一份注册表。
 - `fc_context_cancel()` 只停止尚未开始的任务；正在运行的外部进程会先完成。
 - `fc_free_string()` 释放错误字符串。
 

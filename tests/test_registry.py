@@ -14,7 +14,8 @@ import converters as c
 
 class RegistryTest(unittest.TestCase):
     def test_conversion_count(self):
-        self.assertEqual(len(c.CONVERSIONS), 30)
+        # v1.9：原有 30 项 + format_ext 新增 41 项。
+        self.assertEqual(len(c.CONVERSIONS), 71)
 
     def test_entries_are_complete(self):
         for conv in c.CONVERSIONS:

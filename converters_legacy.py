@@ -30,10 +30,30 @@ class ConvertError(RuntimeError):
 # ---------------------------------------------------------------------------
 
 def base_dir() -> Path:
-    """便携包根目录：打包后为 exe 所在目录，开发期为源码目录。"""
+    """便携包根目录：打包后为 exe 所在目录，开发期为源码目录。
+
+    单文件版由启动器通过 FC_BASE_DIR 指定「用户看到的 exe 目录」，
+    这样 settings.json 与默认输出仍然跟着 exe 走，而不是缓存目录。
+    """
+    override = os.environ.get("FC_BASE_DIR", "").strip()
+    if override:
+        try:
+            return Path(override).expanduser().resolve()
+        except OSError:
+            pass
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parent
+
+
+def _tool_dirs() -> list[Path]:
+    """工具目录：优先 FC_TOOLS_DIR（单文件版的解包缓存），其次 exe 旁边的 tools/。"""
+    dirs: list[Path] = []
+    extra = os.environ.get("FC_TOOLS_DIR", "").strip()
+    if extra:
+        dirs.append(Path(extra).expanduser())
+    dirs.append(TOOLS_DIR)
+    return dirs
 
 
 TOOLS_DIR = base_dir() / "tools"
@@ -48,6 +68,29 @@ def load_settings() -> dict:
         except Exception:
             return {}
     return {}
+
+
+def _ui_pref(name: str, default):
+    """读取界面偏好（settings.json 的 ui 段）；坏值一律回退默认。"""
+    try:
+        value = (load_settings().get("ui") or {}).get(name, default)
+        return value
+    except Exception:  # noqa: BLE001 - 设置文件损坏不影响转换
+        return default
+
+
+def _ui_quality(default: int = 92) -> int:
+    try:
+        return max(10, min(100, int(_ui_pref("quality", default))))
+    except (TypeError, ValueError):
+        return default
+
+
+def _ui_dpi(default: int = 200) -> int:
+    try:
+        return max(72, min(600, int(_ui_pref("dpi", default))))
+    except (TypeError, ValueError):
+        return default
 
 
 _SOFFICE_CACHE: Path | None = None
@@ -77,7 +120,7 @@ def _discover_soffice() -> Path:
         if p.exists():
             return p
 
-    if TOOLS_DIR.exists():
+    if TOOLS_DIR.exists() or _tool_dirs():
         patterns = [
             "LibreOffice*/program/soffice.exe",
             "*/program/soffice.exe",
@@ -85,15 +128,18 @@ def _discover_soffice() -> Path:
             "LibreOffice*/program/soffice",
             "*/program/soffice",
         ]
-        for pat in patterns:
-            for hit in sorted(TOOLS_DIR.glob(pat)):
-                if hit.exists():
+        for root in _tool_dirs():
+            if not root.exists():
+                continue
+            for pat in patterns:
+                for hit in sorted(root.glob(pat)):
+                    if hit.exists():
+                        return hit
+            # 最后来一次深度扫描兜底：仅接受路径中含 'libreoffice' 的候选，
+            # 避免命中 tools/ 下随便放置的同名 exe（误放/U 盘残留/被替换）。
+            for hit in sorted(root.rglob("soffice.exe")):
+                if "libreoffice" in str(hit).lower():
                     return hit
-        # 最后来一次深度扫描兜底：仅接受路径中含 'libreoffice' 的候选，
-        # 避免命中 tools/ 下随便放置的同名 exe（误放/U 盘残留/被替换）。
-        for hit in sorted(TOOLS_DIR.rglob("soffice.exe")):
-            if "libreoffice" in str(hit).lower():
-                return hit
 
     which = shutil.which("soffice") or shutil.which("soffice.exe")
     if which:
@@ -143,8 +189,8 @@ def unique_path(path: Path) -> Path:
 # ---------------------------------------------------------------------------
 
 IMAGE_EXTS = (
-    '.jpg', '.jpeg', '.png', '.webp', '.bmp', '.tif', '.tiff', '.gif',
-    '.ico', '.avif', '.heic', '.heif', '.ppm', '.pgm', '.tga',
+    '.jpg', '.jpeg', '.jpe', '.jfif', '.png', '.webp', '.bmp', '.dib', '.tif', '.tiff',
+    '.gif', '.ico', '.avif', '.heic', '.heif', '.ppm', '.pgm', '.tga', '.pcx', '.svg',
 )
 
 
@@ -175,6 +221,14 @@ def _open_image(path: Path, orient: bool = True):
     from PIL import Image, ImageOps  # 延迟导入，加快 GUI 启动
 
     _ensure_image_plugins(path)
+
+    # SVG 是矢量格式，Pillow 不能直接读；交给 format_ext.svg 先栅格化。
+    if path.suffix.lower() == ".svg":
+        try:
+            from format_ext.svg import render_svg
+        except Exception as exc:  # noqa: BLE001
+            raise ConvertError("缺少 SVG 渲染组件（svglib / reportlab），无法读取 SVG。") from exc
+        return render_svg(path)
 
     try:
         img = Image.open(str(path))
@@ -280,6 +334,20 @@ def _image_target_info(target: str):
     return fmt, suffix
 
 
+def _save_image(img, out: Path, fmt: str, kwargs: dict) -> None:
+    """保存图片；libjpeg 的 optimize 在高质量/高熵图上可能报
+    「Suspension not allowed here」，失败时自动去掉 optimize 重试一次。"""
+    try:
+        img.save(str(out), fmt, **kwargs)
+        return
+    except OSError:
+        if not kwargs.get('optimize'):
+            raise
+    fallback = dict(kwargs)
+    fallback.pop('optimize', None)
+    img.save(str(out), fmt, **fallback)
+
+
 def convert_images_format_plus(files, out_dir: Path, target: str = 'png') -> list[Path]:
     from PIL import Image
 
@@ -290,6 +358,7 @@ def convert_images_format_plus(files, out_dir: Path, target: str = 'png') -> lis
     if target not in allowed:
         raise ConvertError(f'不支持的图片目标格式：{target}')
     fmt, suffix = _image_target_info(target)
+    quality = _ui_quality(92)
     outs: list[Path] = []
 
     for f in files:
@@ -308,14 +377,14 @@ def convert_images_format_plus(files, out_dir: Path, target: str = 'png') -> lis
             out = unique_path(Path(out_dir) / (f.stem + suffix))
             kwargs = {}
             if fmt == 'JPEG':
-                kwargs = {'quality': 94, 'subsampling': 0, 'optimize': True}
+                kwargs = {'quality': quality, 'subsampling': 0, 'optimize': True}
             elif fmt == 'WEBP':
                 # method=4 与 method=6 的体积几乎一致，但编码速度约快一倍。
-                kwargs = {'quality': 93, 'method': 4}
+                kwargs = {'quality': quality, 'method': 4}
             elif fmt == 'AVIF':
-                kwargs = {'quality': 80}
+                kwargs = {'quality': quality}
             elif fmt == 'HEIF':
-                kwargs = {'quality': 85}
+                kwargs = {'quality': quality}
             elif fmt == 'PNG':
                 # optimize=True 会多跑一遍压缩搜索，实测体积只小约 1%，速度却慢一倍多。
                 kwargs = {'compress_level': 6}
@@ -327,7 +396,7 @@ def convert_images_format_plus(files, out_dir: Path, target: str = 'png') -> lis
                 kwargs = {'optimize': True}
             elif fmt == 'ICO':
                 kwargs = {'sizes': [(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]}
-            img.save(str(out), fmt, **kwargs)
+            _save_image(img, out, fmt, kwargs)
             outs.append(out)
         except ConvertError:
             raise
@@ -451,12 +520,14 @@ def compress_pdf(files, out_dir: Path) -> list[Path]:
             raise ConvertError(f'{f.name} 压缩失败: {e}') from e
     return outs
 
-def convert_pdf_to_images(files, out_dir: Path, target: str = "png", dpi: int = 200) -> list[Path]:
+def convert_pdf_to_images(files, out_dir: Path, target: str = "png", dpi: int = 0) -> list[Path]:
     import pypdfium2 as pdfium
 
     fmt = target.upper()
     if fmt in ("JPG",):
         fmt = "JPEG"
+    dpi = dpi or _ui_dpi(200)
+    save_kwargs = {"quality": _ui_quality(92)} if fmt == "JPEG" else {}
     outs = []
     for f in files:
         try:
@@ -475,7 +546,7 @@ def convert_pdf_to_images(files, out_dir: Path, target: str = "png", dpi: int = 
                 img = _flatten_for_save(img, fmt)
                 suffix = ".jpg" if fmt == "JPEG" else "." + fmt.lower()
                 out = unique_path(Path(out_dir) / f"{f.stem}-第{i + 1}页{suffix}")
-                img.save(str(out), fmt)
+                img.save(str(out), fmt, **save_kwargs)
                 outs.append(out)
         except Exception as e:
             raise ConvertError(f"{f.name} 转图片失败: {e}") from e
@@ -488,8 +559,8 @@ def convert_pdf_to_images(files, out_dir: Path, target: str = "png", dpi: int = 
 # Office → PDF（LibreOffice headless）
 # ---------------------------------------------------------------------------
 
-AUDIO_EXTS = ('.mp3', '.wav', '.flac', '.m4a', '.aac', '.ogg', '.opus', '.wma', '.aiff', '.amr')
-VIDEO_EXTS = ('.mp4', '.m4v', '.mkv', '.mov', '.webm', '.avi', '.wmv', '.flv', '.ts', '.mts', '.m2ts', '.3gp')
+AUDIO_EXTS = ('.mp3', '.wav', '.flac', '.m4a', '.m4b', '.aac', '.ogg', '.opus', '.wma', '.aiff', '.amr', '.ape', '.wv')
+VIDEO_EXTS = ('.mp4', '.m4v', '.mkv', '.mov', '.webm', '.avi', '.wmv', '.flv', '.ts', '.mts', '.m2ts', '.3gp', '.ogv', '.mxf', '.vob')
 MEDIA_EXTS = AUDIO_EXTS + VIDEO_EXTS
 AUDIO_TARGETS = ('mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg', 'opus', 'wma')
 VIDEO_TARGETS = ('mp4', 'm4v', 'mkv', 'mov', 'webm', 'avi', 'wmv', 'gif')
@@ -506,11 +577,12 @@ def find_ffmpeg(refresh: bool = False) -> Path:
     if cfg:
         p = Path(cfg)
         candidates.append(p if p.is_absolute() else base_dir() / p)
-    candidates.extend([
-        TOOLS_DIR / 'FFmpeg' / 'ffmpeg.exe',
-        TOOLS_DIR / 'ffmpeg' / 'ffmpeg.exe',
-        TOOLS_DIR / 'ffmpeg.exe',
-    ])
+    for root in _tool_dirs():
+        candidates.extend([
+            root / 'FFmpeg' / 'ffmpeg.exe',
+            root / 'ffmpeg' / 'ffmpeg.exe',
+            root / 'ffmpeg.exe',
+        ])
     which = shutil.which('ffmpeg') or shutil.which('ffmpeg.exe')
     if which:
         candidates.append(Path(which))
@@ -1224,7 +1296,7 @@ PDF_EXTS = (".pdf",)
 WORD_EXTS = (".doc", ".docx", ".rtf", ".odt")
 EXCEL_EXTS = (".xls", ".xlsx", ".ods", ".csv")
 PPT_EXTS = (".ppt", ".pptx", ".odp")
-TEXT_EXTS = (".txt", ".md")
+TEXT_EXTS = (".txt", ".md", ".html", ".htm")
 
 CATEGORY_EXTS = {
     CAT_IMG: IMAGE_EXTS,
@@ -1355,13 +1427,13 @@ CONVERSIONS: list[Conversion] = [
         label="文本 转 PDF", src=CAT_TEXT, dst=CAT_PDF,
         extensions=TEXT_EXTS, handler=office_export(TEXT_EXPORTS, "pdf"),
         per_file=False, batch_report=True,
-        description="txt / md 直接排版输出 PDF，内置 LibreOffice。",
+        description="txt / md / html 直接排版输出 PDF，内置 LibreOffice。",
     ),
     Conversion(
         label="文本 转 Word 文档", src=CAT_TEXT, dst=CAT_WORD,
         extensions=TEXT_EXTS, handler=office_export(TEXT_EXPORTS, "docx"),
         accepts=("docx", "doc", "odt", "rtf"), accepts_label="目标格式",
-        description="txt / md 转为 Word 系列文档，内置 LibreOffice。",
+        description="txt / md / html 转为 Word 系列文档，内置 LibreOffice。",
     ),
     # 文本→Excel：LibreOffice 把 .txt 当作 Writer 文档打开，无法可靠导入表格；
     # csv 输入统一走「Excel 转 其他表格格式」（csv 属于 Excel 类别扩展名）。
@@ -1461,5 +1533,34 @@ def convs_for(src: str, dst: str) -> list[Conversion]:
 
 def pair_exists(src: str, dst: str) -> bool:
     return bool(convs_for(src, dst))
+
+
+# ---------------------------------------------------------------------------
+# 扩展格式（format_ext）：字幕、压缩包、字体、3D 模型、邮件、电子书、
+# 地理数据、数据库、二进制分析、医学影像、大纲等。全部为纯 Python 实现，
+# 追加在原有注册表之后；加载失败只影响新增格式，不影响原有转换。
+# ---------------------------------------------------------------------------
+EXT_LOAD_ERROR = ""
+
+
+def _register_format_ext() -> None:
+    global EXT_LOAD_ERROR
+    try:
+        from format_ext.registry import register
+    except Exception as exc:  # noqa: BLE001 - 扩展缺失不应阻断主程序
+        EXT_LOAD_ERROR = f"导入失败：{type(exc).__name__}: {exc}"
+        return
+    try:
+        register(CONVERSIONS, CATEGORY_EXTS)
+    except Exception as exc:  # noqa: BLE001
+        EXT_LOAD_ERROR = f"注册失败：{type(exc).__name__}: {exc}"
+    if EXT_LOAD_ERROR:
+        try:
+            print(f"[format_ext] 扩展格式未加载：{EXT_LOAD_ERROR}", file=sys.stderr)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+_register_format_ext()
 
 

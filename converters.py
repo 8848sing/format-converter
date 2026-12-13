@@ -111,6 +111,7 @@ class Conversion:
                 )
             if mode == "cpp":
                 raise ConvertError("settings.json 指定 engine=cpp，但未找到 bin/fccli.exe")
+        Path(out_dir).mkdir(parents=True, exist_ok=True)
         kwargs = {"target": target} if self.accepts else {}
         if self.batch_report and report is not None:
             kwargs["report"] = report
@@ -150,6 +151,7 @@ class Conversion:
 
         result = BatchResult()
         out = Path(out_dir)
+        out.mkdir(parents=True, exist_ok=True)
         handler = self.legacy_handler or self.handler
         kwargs = {"target": target} if self.accepts else {}
 
@@ -184,27 +186,76 @@ class Conversion:
                     on_file("err", str(exc), None)
             return result
 
+        # 逐文件模式：优先按转换项声明的 workers 并行（界面设置里的并发数
+        # 优先）。每个文件独立失败、独立回调，适合成百上千张图片的批量任务。
+        workers = max(1, min(16, int(self.workers or 1)))
+        if options:
+            try:
+                override = int(options.get("workers") or 0)
+                if override > 0:
+                    workers = max(1, min(16, override))
+            except (TypeError, ValueError):
+                pass
+
+        def run_one(item):
+            return handler([item], out, **kwargs)
+
+        def describe(item, outs):
+            """逐文件回调里的结果说明：输出很多时只列前几个，避免日志爆炸。"""
+            if not outs:
+                return f"{item.name}（没有生成文件）"
+            if len(outs) <= 4:
+                names = ", ".join(o.name for o in outs)
+            else:
+                names = f"{outs[0].name} 等 {len(outs)} 个文件"
+            return f"{item.name} → {names}"
+
+        def emit(item, outs):
+            result.ok += 1
+            result.outputs.extend(outs)
+            if on_file is not None:
+                on_file("ok", describe(item, outs), item)
+
+        def emit_error(item, exc):
+            result.failed += 1
+            if isinstance(exc, ConvertError):
+                result.errors.append(str(exc))
+                if on_file is not None:
+                    on_file("err", f"{item.name}：{exc}", item)
+            else:
+                result.errors.append(f"{item.name}: {exc}")
+                if on_file is not None:
+                    on_file("err", f"{item.name}：{exc}", item)
+
+        if workers > 1 and len(files) > 1:
+            from concurrent.futures import ThreadPoolExecutor, as_completed
+
+            executor = ThreadPoolExecutor(max_workers=workers)
+            futures = {}
+            try:
+                for item in files:
+                    if cancel is not None and cancel.is_set():
+                        result.cancelled = True
+                        break
+                    futures[executor.submit(run_one, item)] = item
+                for future in as_completed(futures):
+                    item = futures[future]
+                    try:
+                        emit(item, future.result())
+                    except Exception as exc:  # noqa: BLE001 - 单文件失败不中断整批
+                        emit_error(item, exc)
+            finally:
+                executor.shutdown(wait=True, cancel_futures=True)
+            return result
+
         for item in files:
             if cancel is not None and cancel.is_set():
                 result.cancelled = True
                 break
             try:
-                outs = handler([item], out, **kwargs)
-                result.ok += 1
-                result.outputs.extend(outs)
-                if on_file is not None:
-                    names = ", ".join(o.name for o in outs)
-                    on_file("ok", f"{item.name} → {names}", item)
-            except ConvertError as exc:
-                result.failed += 1
-                result.errors.append(str(exc))
-                if on_file is not None:
-                    on_file("err", f"{item.name}：{exc}", item)
-            except Exception as exc:  # noqa: BLE001 - 单文件失败不应中断整批
-                result.failed += 1
-                result.errors.append(f"{item.name}: {exc}")
-                if on_file is not None:
-                    on_file("err", f"{item.name}：{exc}", item)
+                emit(item, run_one(item))
+            except Exception as exc:  # noqa: BLE001
+                emit_error(item, exc)
         return result
 
 
